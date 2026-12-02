@@ -262,3 +262,11 @@ input:is([type=month],[type=date],[type=time])::-webkit-date-and-time-value{
   color: var(--gold);
 }
 #tableDraftActions148 button { min-height: 44px; }
+
+.history-pay-card .history-pay-send {display: block; width: 100%;}
+#payrollSendChoices {min-width: 0; margin: .75rem 0; padding: .5rem .75rem;}
+#payrollSendChoices legend {color: var(--gold);}
+#payrollSendChoices label {display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 44px; margin: 0; cursor: pointer;}
+#payrollSendChoices input {width: 22px; height: 22px; min-height: 22px; margin: 0; accent-color: var(--gold);}
+#payrollSendPhotoCount {color: var(--gold);}
+#payrollExportActions button {min-height: 44px; max-width: 100%; overflow-wrap: anywhere;}

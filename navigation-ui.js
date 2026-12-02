@@ -74,10 +74,18 @@
     const open = (version,versionName) => {
       const historical = {...entry,snapshot:version,name:versionName};
       showPayrollSlip09(versionName,PeriodCore.period(month),version,true,{
-        pdf:()=>openPayrollExport(false,historical,false,{pdfOnly:true})
+        pdf:()=>openPayrollExport(false,historical,{pdfOnly:true})
       });
     };
     item.append(status,exportButton('給与明細を見る',()=>open(snapshot,name)));
+    const sendButton = (version, label = '給与明細を送る', revisionDate = '') => {
+      const button = exportButton(label,()=>openPayrollSend({
+        ...entry,snapshot:version,name:version.employeeName ?? name,revisionDate
+      }));
+      button.className = 'history-pay-send';
+      return button;
+    };
+    item.append(sendButton(snapshot));
     if (entry.previous.length) {
       const previous = document.createElement('details');
       const heading = document.createElement('summary');
@@ -87,7 +95,8 @@
         const date = new Date(version.at);
         const label = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ja-JP');
         previous.append(exportButton(label ? label+'の明細' : '明細を見る',
-          ()=>open(version,version.employeeName ?? name)));
+          ()=>open(version,version.employeeName ?? name)),
+          sendButton(version,label ? label+'の明細を送る' : '以前の明細を送る',label));
       }
       item.append(previous);
     }

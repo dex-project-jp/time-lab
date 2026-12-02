@@ -115,12 +115,17 @@
   const outputActions = $('#outputActions132');
   const share = $('#exportPC12');
   share.textContent = '給与明細を送る';
-  share.onclick = () => openPayrollExport(false,null,true);
+  share.onclick = () => {
+    const person = employee();
+    const snapshot = payPeriod()?.snapshot;
+    if (snapshot) openPayrollSend({id:person.id,name:snapshot.employeeName ?? person.name,month:salaryMonth(),snapshot});
+  };
   const company = $('#exportCompany12');
   const legacyOutput = document.createElement('details');
   const legacyTitle = document.createElement('summary');
   legacyTitle.textContent = 'その他の送信方法';
-  legacyOutput.append(legacyTitle,company);
+  legacyOutput.append(legacyTitle,company,
+    exportButton('PDF・Excelを出力',()=>openPayrollExport(false)));
   sending.append(sendSummary,syncState,outputActions,legacyOutput);
   const resultActions = document.createElement('div');
   resultActions.className = 'actions';
