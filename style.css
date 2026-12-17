@@ -134,8 +134,6 @@ input, select, textarea {
 #payrollSyncPeriod{font-size:.94rem}
 #currentFixed132{max-width:260px;margin:12px 0}
 @media(max-width:440px){
-  #employeeMonth132{grid-template-columns:minmax(0,1fr) auto}
-  #employeeMonth132 label:last-child{grid-column:1/-1}
   #employeeEditor132 .form-grid{grid-template-columns:minmax(0,1fr)}
   #outputActions132{display:grid;grid-template-columns:minmax(0,1fr)}
   #outputActions132[hidden]{display:none}
@@ -146,7 +144,7 @@ input, select, textarea {
 #pastList133 details{margin:6px 0}
 #pastList133 summary{overflow-wrap:anywhere}
 #pastCount133{color:var(--muted);font-size:.85rem}
-#employeeMonth132.viewing-archive133{grid-template-columns:minmax(0,1fr)}
+#employeeMonth132{grid-template-columns:minmax(0,1fr)}
 #purgeRun133{background:#4e2724;color:#ffe2db;border-color:#a26860}
 #employeeManager132 button,#employeePurge133 button,#employeePurge133 label{min-height:44px}
 #purgeName133,#archiveStatus132{overflow-wrap:anywhere}
@@ -170,8 +168,8 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
 @media(max-width:540px){
   input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px}
   #work .actions button,#data .actions button,#historyRecords14 button{min-height:44px}
-  #employeeMonth132,#historyFilters14{grid-template-columns:minmax(0,1fr)}
-  #employeeMonth132 input,#employeeMonth132 select,#historyFilters14 select{min-width:0;width:100%}
+  #historyFilters14{grid-template-columns:minmax(0,1fr)}
+  #employeeMonth132 select,#historyFilters14 select{min-width:0;width:100%}
 }
 @media print{.main-nav{display:none}body{padding-bottom:0}}
 
@@ -243,19 +241,56 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
 #employeeReviewBody details p{font-size:.9rem}
 #employeeReview>.actions{margin-top:1.25rem}
 
-#employeeMonth132 > label,.form-grid > label,.time-grid > label{min-width:0}
+.form-grid > label,.time-grid > label{min-width:0;overflow-wrap:anywhere}
+/* Stretch the whole control, including native picker padding, to its label. */
+label:has(> input:is([type=month],[type=date],[type=time])){
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+}
 input:is([type=month],[type=date],[type=time]){
   display:block;
   box-sizing:border-box;
-  width:100%;
+  -webkit-appearance:none;
+  appearance:none;
+  justify-self:stretch;
+  width:auto;
   min-width:0;
   max-width:100%;
+  margin-inline:0;
+  text-align:start;
 }
 input:is([type=month],[type=date],[type=time])::-webkit-date-and-time-value{
   min-width:0;
   min-height:1.5em;
   margin:0;
   text-align:start;
+}
+@media screen{
+  #work [data-step-panel],#payrollHistory14,#data,dialog{overflow-wrap:anywhere}
+  .actions>*,.dialog-top>*,.list-heading>*{min-width:0;max-width:100%}
+  .form-grid > label > :is(input,select,textarea),.time-grid > label > input{min-width:0;max-width:100%}
+  #employeeEditor132 .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+  #payProgress>*{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+  #removePhoto141 input[type=radio]{width:20px;height:20px;min-height:20px;flex:none;margin:4px;accent-color:var(--gold)}
+}
+@media screen and (max-width:480px){
+  #photoPair .capture-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:10px}
+  #photoPair .pair-slot{padding:10px 8px}
+  #photoPair .pair-slot h3{font-size:14px;margin:0 0 6px}
+  #photoPair .pair-slot .file-button{width:100%}
+  #photoPair .pair-slot .actions{gap:8px;margin-top:10px}
+  .photo-removal-list li{display:grid;grid-template-columns:minmax(0,1fr)}
+  #calendarDetails .image-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+  #calendarDetails .image-row button{grid-column:1/-1}
+  #calendarDetails .list-heading{flex-wrap:wrap}
+  .attendance-metrics>div{padding:8px}
+  .attendance-metrics>div:nth-child(2).primary-metric{grid-column:1/-1;grid-row:1}
+  .attendance-metrics:has(>div:nth-child(2).primary-metric)>div:last-child{grid-column:auto}
+}
+@media screen and (max-width:360px){
+  #calendarDetails .panel{padding-inline:10px}
+  #calendarDetails .summary,#pay07Totals{grid-template-columns:minmax(0,1fr)}
 }
 .housing-deductions{min-inline-size:0;margin:14px 0}
 .housing-deductions small{display:block;color:var(--muted)}
