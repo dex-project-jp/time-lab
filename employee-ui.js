@@ -2,6 +2,7 @@
 (() => {
   const manager = $('#employeeManager132');
   const editor = $('#employeeEditor132');
+  const review = $('#employeeReview');
   const settings = $('#employeeSettings08');
   const managerStatus = $('#managerStatus132');
   const editorStatus = $('#editorStatus132');
@@ -35,7 +36,7 @@
   settings.append(housingSettings);
   settings.append(advanced);
   const saveButton = $('#saveEmployee08');
-  $('#closeEditor132').before(saveButton);
+  $('#closeEditor132').after(saveButton);
   editor.addEventListener('close',lockVault09);
   $('#empName08').autocomplete = 'off';
 
@@ -112,7 +113,7 @@
   mode.addEventListener('change',updateFields);
   function openEditor(person = null) {
     editingId = person?.id ?? null;
-    $('#editorTitle132').textContent = editingId ? '従業員の編集' : '従業員の登録';
+    $('#editorTitle132').textContent = editingId ? '従業員編集' : '従業員登録';
     editorStatus.textContent = '';
     if (person) {
       state.selected = person.id;
@@ -148,6 +149,7 @@
     advanced.open = false;
     updateFields();
     editor.showModal();
+    editor.scrollTop = 0;
   }
 
   $('#addEmployee').onclick = $('#newEmployee132').onclick = () => openEditor();
@@ -228,6 +230,104 @@
     button.onclick = callback;
     return button;
   }
+
+  // Viewing another person's terms must not change the active payroll or unlock the vault.
+  $('#closeEmployeeReview').onclick = () => review.close();
+  function openReview(person) {
+    const store = payStore();
+    const month = currentMonth();
+    const {start,end} = PeriodCore.period(month);
+    const history = historyFor(person);
+    const profile = store.extraProfiles09?.[person.id] ?? {};
+    const template = store.profiles?.[person.id] ?? {};
+    const period = store.periods?.[person.id+':'+month];
+    const body = $('#employeeReviewBody');
+    const name = document.createElement('h3');
+    name.textContent = person.name;
+    const dates = document.createElement('p');
+    dates.className = 'muted';
+    dates.textContent = month+'給与　'+start+' 〜 '+end;
+    body.replaceChildren(name,dates);
+
+    function group(title, rows) {
+      const heading = document.createElement('h4');
+      heading.textContent = title;
+      const list = document.createElement('dl');
+      for (const [label,value] of rows) {
+        const term = document.createElement('dt');
+        const detail = document.createElement('dd');
+        term.textContent = label;
+        detail.textContent = value;
+        list.append(term,detail);
+      }
+      body.append(heading,list);
+    }
+
+    const changes = history.filter(c=>c.effectiveFrom>start && c.effectiveFrom<=end)
+      .sort((a,b)=>a.effectiveFrom.localeCompare(b.effectiveFrom));
+    const conditions = [conditionFor(person),...changes];
+    for (const [index,c] of conditions.entries()) {
+      const rows = [['給与方式',labels[c.mode]],
+        c.mode==='fixed' ? ['月額基本給',yen(c.monthlyBase)] : ['基本時給',yen(c.rate)]];
+      if (c.effectiveFrom!=='2000-01-01') rows.push(['適用開始日',c.effectiveFrom]);
+      if (c.mode!=='fixed') {
+        const s = c.special;
+        rows.push(['土曜扱いの曜日',s.enabled ? specialWeekdays[s.weekday] : 'なし']);
+        if (s.enabled) rows.push(['計算時間・倍率',s.hours+'時間 × '+s.multiplier+'倍']);
+      }
+      if (c.specialSalary) rows.push(['特別給与（旧固定額）',yen(c.specialSalary)]);
+      group(index===0 ? '給与条件' : c.effectiveFrom+' から',rows);
+    }
+
+    const allowances = (template.earnings ?? []).filter(item=>item.recurring && item.source==='manual' &&
+      !['base','saturday','special','leave'].includes(item.id)).map(item=>[item.name,yen(item.amount)]);
+    if (profile.a!=null) allowances.push(['特別給与 A',yen(profile.a)]);
+    if (profile.b!=null) allowances.push(['特別給与 B',yen(profile.b)]);
+    if (allowances.length) group('手当の設定',allowances);
+
+    const housing = PayrollExtras.usesHousingDeductions(store,person.id);
+    const deductions = PayrollExtras.housingKeys.map(key=>{
+      const item = PayrollExtras.standardDeduction(store,person.id,key);
+      const amount = !housing ? 'なし' : item ? yen(item.enabled ? item.amount : 0) : '未設定';
+      return [key==='housing' ? '家賃' : '水道光熱費',amount];
+    });
+    const items = new Map((template.deductions ?? []).filter(item=>item.recurring).map(item=>[item.id,item]));
+    for (const [id,item] of Object.entries(profile.deductionItems11 ?? {})) items.set(id,item);
+    for (const item of items.values()) {
+      if (!item || PayrollExtras.housingKeys.some(key=>PayrollExtras.find([item],key))) continue;
+      deductions.push([item.name,item.enabled===false ? 'なし' : item.calc==='manual' ? yen(item.amount) : '自動計算']);
+    }
+    group('標準控除',deductions);
+
+    const tax = PayrollCore.deductionSettings12(period?.settings ?? template.settings ?? {},profile.deductionSettings10 ?? {});
+    let bank;
+    try { bank = vaultRecord09(person.id) ? '登録済み' : '未登録'; }
+    catch { bank = '確認できません'; }
+    group('その他',[
+      ['居住者区分',({resident:'居住者',nonresident:'非居住者'})[tax.residency] ?? '未確認'],
+      ['所得税区分',({kou:'甲欄',otsu:'乙欄'})[tax.taxColumn] ?? '未設定'],
+      ['扶養人数',tax.dependents+'人'],
+      ['振込口座',bank]
+    ]);
+    if (history.length>1) {
+      const details = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = '変更履歴';
+      details.append(title);
+      for (const c of [...history].sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))) {
+        const line = document.createElement('p');
+        line.textContent = conditionText(c);
+        details.append(line);
+      }
+      body.append(details);
+    }
+    $('#editEmployeeReview').onclick = () => {
+      review.close();
+      openEditor(person);
+    };
+    review.showModal();
+    review.scrollTop = 0;
+  }
   const past = $('#pastEmployees133');
   const purgeDialog = $('#employeePurge133');
   const purgeCheck = $('#purgeChecked133');
@@ -299,7 +399,7 @@
         const item = document.createElement('details');
         const name = document.createElement('summary');
         name.textContent = person.name;
-        buttons.append(action('詳細を見る',()=>viewArchived(person)));
+        buttons.append(action('詳細',()=>viewArchived(person)));
         buttons.append(action('在籍中に戻す',()=>changeEmployee(person.id,'restore')));
         buttons.append(action('完全削除',()=>reviewPurge(person)));
         item.append(name,detail,buttons);
@@ -320,7 +420,7 @@
           down.disabled = position===active.length-1;
           buttons.append(up,down);
         }
-        buttons.append(action('編集',()=>openEditor(person)),action('削除',()=>{
+        buttons.append(action('設定確認',()=>openReview(person)),action('編集',()=>openEditor(person)),action('削除',()=>{
           if (confirm(person.name+'さんを「過去の従業員」に移しますか？ 設定・勤怠・給与履歴は保持されます。')) {
             changeEmployee(person.id,'archive');
           }
@@ -509,7 +609,6 @@
     $(selector).querySelector('summary').textContent=title;
   }
   $('#pay07Panel').querySelector('h3').textContent = '4. 給与を計算・確定する';
-  $('#pay07Panel').querySelector('p').textContent = '支給と控除を確認して「給与を確定」を押します。';
   $('#calendarDetails').querySelector('summary').textContent = '従来の勤怠・出力';
   const priorPayRender = renderPay07;
   renderPay07 = function(keepRows=false) {
@@ -520,7 +619,10 @@
     const fixed = (period?.snapshot?.options?.mode ?? conditionFor(person).mode)==='fixed';
     const archived = Boolean(person.archivedAt132);
     const locked = Boolean(period?.snapshot);
-    $('#pay07Panel').querySelector('p').hidden = archived || locked;
+    const guide = $('#pay07Panel').querySelector('p');
+    guide.hidden = archived || locked;
+    guide.textContent = period ? '支給と控除を確認し、「次へ」を押します。'
+      : person.name+' ／ '+salaryMonth()+'給与。「給与計算」で勤怠を集計します。';
     if (!archived && $('#pay07Status').textContent==='この月の確定済み給与はありません。') $('#pay07Status').textContent = '';
     $('#pay07Panel').querySelector('h3').textContent = archived?'給与履歴':'給与の明細';
     baseField.hidden = !fixed || !period || locked || archived;
@@ -528,7 +630,7 @@
       baseInput.value = period.fixedBase132 ?? conditionFor(person).monthlyBase ?? '';
     }
     if (fixed && period && locked) $('#dayPaySummary').textContent = '固定給';
-    if (fixed || archived) $('#attendanceTop').hidden = true;
+    $('#attendanceTop').hidden = fixed || archived;
     $('#captureFold08').hidden = archived;
     $('#importFold08').hidden = archived;
     $('#attendanceFold08').hidden = archived;

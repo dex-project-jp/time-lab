@@ -4,7 +4,7 @@
   const preview = document.createElement('button');
   preview.type = 'button';
   preview.className = 'secondary';
-  preview.textContent = '給与明細を確認';
+  preview.textContent = '明細確認';
   preview.onclick = () => {
     if (payPeriod()?.snapshot) $('#periodPrint').click();
   };

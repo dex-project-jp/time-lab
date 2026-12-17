@@ -12,6 +12,7 @@
   const stepPrefix = 'time-lab-pay-step:';
   let activeKey = '';
   let step = 1;
+  const scrollPositions = new Map();
   let syncAttempt = [];
   let draftLoadFailed = false;
 
@@ -107,14 +108,14 @@
   confirmStatus.setAttribute('role','status');
   const freeze = $('#freezePay07');
   const revise = $('#revisePay07');
-  confirm.append(confirmSummary,freeze,revise,confirmStatus);
+  confirm.append(confirmSummary,revise,confirmStatus);
   const sending = panel(5,'送信');
   const sendSummary = document.createElement('div');
   const syncState = document.createElement('p');
   syncState.setAttribute('role','status');
   const outputActions = $('#outputActions132');
   const share = $('#exportPC12');
-  share.textContent = '給与明細を送る';
+  share.textContent = '明細送信';
   share.onclick = () => {
     const person = employee();
     const snapshot = payPeriod()?.snapshot;
@@ -125,7 +126,7 @@
   const legacyTitle = document.createElement('summary');
   legacyTitle.textContent = 'その他の送信方法';
   legacyOutput.append(legacyTitle,company,
-    exportButton('PDF・Excelを出力',()=>openPayrollExport(false)));
+    exportButton('PDF・Excel出力',()=>openPayrollExport(false)));
   sending.append(sendSummary,syncState,outputActions,legacyOutput);
   const resultActions = document.createElement('div');
   resultActions.className = 'actions';
@@ -137,8 +138,17 @@
   controls.id = 'payStepControls';
   controls.dataset.stepUi = '';
   const back = button('戻る',()=>show(step-1,true));
-  const next = button('次へ',()=>show(step+1,true),'primary');
-  controls.append(back,next);
+  const next = button('次へ',()=>show(step+1),'primary');
+  const start = $('#startPay07');
+  const done = button('完了',()=>{
+    if (step!==5 || !payPeriod()?.snapshot) return;
+    // Only finish the navigation. Sending, sync receipts and saved payroll are independent.
+    if (employee().archivedAt132) window.closeArchiveView14();
+    else if (activeKey && !put(stepPrefix+activeKey,1)) toast('再開位置を保存できませんでした。');
+    scrollPositions.clear();
+    show(1);
+  },'primary');
+  controls.append(back,start,freeze,next,done);
   work.append(controls);
 
   function modeFor(person,month) {
@@ -180,22 +190,26 @@
     list.replaceChildren(...people.map(item=>{
       const kind = modeFor(item,month);
       const control = button(item.name,async()=>{
+        const top = window.scrollY;
         const selector = $('#employee');
         if (item.id!==employee()?.id) {
           selector.value = item.id;
           selector.dispatchEvent(new Event('change'));
           await saveQueue;
         }
+        if (employee()?.id!==item.id || month!==salaryMonth()) return;
+        scrollPositions.set(1,top);
         const saved = get(stepPrefix+item.id+':'+month);
-        show(Number.isInteger(saved)&&saved>1 ? saved : 2,true);
+        const resume = Number.isInteger(saved) && saved>=2 && saved<=5;
+        show(resume ? saved : payPeriod()?.snapshot ? 5 : 2);
       },'secondary pay-person-step');
-      control.setAttribute('aria-pressed',String(person?.id===item.id));
       const info = document.createElement('span');
       info.textContent = labels[kind.mode]+' · '+statusFor(item,month);
       control.append(info);
       return control;
     }));
     list.hidden = Boolean(person?.archivedAt132);
+    $('#payChoiceTitle').hidden = list.hidden || !people.length;
   }
 
   function summary(target,person,month,result) {
@@ -227,23 +241,30 @@
     const locked = Boolean(period?.snapshot);
     const recheck = Boolean(!locked && period?.attendanceRevisionPending);
     recalculationNotice.hidden = !recheck;
-    freeze.textContent = recheck ? '給与を再確定' : '給与を確定';
+    freeze.textContent = recheck ? '給与再確定' : '給与確定';
     if (!person) step = 1;
     if (person?.archivedAt132 && step<3) step = 3;
     if (step===5 && !locked) step = 4;
     work.dataset.payStep = step;
     progress.replaceChildren(...titles.map((title,i)=>{
-      const label = i===0 && step!==1 ? button('1 '+title,()=>show(1,true)) : document.createElement('span');
+      const label = i===0 && step!==1 ? button('1 '+title,()=>{
+        if (employee()?.archivedAt132) window.closeArchiveView14();
+        show(1);
+      }) : document.createElement('span');
       label.textContent = (i+1)+' '+title;
       if (step===i+1) label.setAttribute('aria-current','step');
       return label;
     }));
     back.hidden = step===1 || !!person?.archivedAt132 && step===3;
-    next.hidden = !person || step===5 || (step===4 && !locked) || (step===3 && !payPeriod());
+    controls.hidden = step===1;
+    start.hidden = step!==3 || !!period || !!person?.archivedAt132;
+    freeze.hidden = step!==4 || locked || !!person?.archivedAt132;
+    next.hidden = step===1 || step===5 || (step===4 && !locked) || (step===3 && !period);
+    done.hidden = step!==5 || !locked;
     if (!person) return;
     const terms = modeFor(person,month);
     const isFixed = terms.mode==='fixed';
-    attendanceContext.textContent = isFixed ? '月額基本給 '+yen(terms.monthlyBase) : person.name+' ／ '+month+'給与';
+    attendanceContext.textContent = person.name+' ／ '+month+'給与'+(isFixed ? '　月額基本給 '+yen(terms.monthlyBase) : '');
     fixedAttendance.hidden = !isFixed;
     if (isFixed && attendanceTools.parentElement!==fixedAttendance) {
       fixedAttendance.open = false;
@@ -289,21 +310,24 @@
     resultActions.hidden = !row || receipt?.version!==versionOf(row) || receipt.status!=='pending';
   }
 
-  function show(number,scroll=false) {
+  function show(number,restore=false) {
     if (!state) return;
     const person = employee();
     if (number>1 && !person) return;
+    if (step>1 && number>step) scrollPositions.set(step,window.scrollY);
     step = Math.max(1,Math.min(5,number));
     if (step===4 && !payPeriod()) step = 3;
     if (step===5 && !payPeriod()?.snapshot) step = 4;
     if (step===3) renderPay07();
     else refresh();
     if (activeKey && step>1) put(stepPrefix+activeKey,step);
-    if (scroll) {
-      const section = work.querySelector('[data-step-panel="'+step+'"]');
-      section?.querySelector('h1,h2,h3')?.focus({preventScroll:true});
-      window.scrollTo(0,0);
+    const section = work.querySelector('[data-step-panel="'+step+'"]');
+    const heading = section?.querySelector('h1,h2,h3');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
     }
+    window.scrollTo(0,restore ? scrollPositions.get(step) ?? 0 : 0);
   }
 
   function persistDraft() {
@@ -320,6 +344,12 @@
   function loadDraft(key) {
     if (activeKey===key) return false;
     activeKey = key;
+    scrollPositions.clear();
+    savedChecks08.clear();
+    payStatusNode.textContent = '';
+    $('#savedCheckStatus08').textContent = '';
+    $('#pairStatus').textContent = '';
+    $('#importFold08').open = savedCheck.open = $('#captureFold08').open = false;
     draftLoadFailed = false;
     resetTableDraft();
     tableInput.value = '';
@@ -437,7 +467,10 @@
       tableInput.value = '';
       persistDraft();
       renderAttendance();
-      $('#attendanceTop').scrollIntoView({block:'start'});
+      if (step===2 && !work.hidden) {
+        savedCheck.open = false;
+        controls.scrollIntoView({block:'end'});
+      }
     }
     refresh();
   };
@@ -447,7 +480,7 @@
     freeze.disabled = true;
     const saved = await freezeAction();
     if (saved) put(receiptPrefix+key,null);
-    if (saved && key===payKey() && payPeriod()?.snapshot) show(5,true);
+    if (saved && key===payKey() && payPeriod()?.snapshot) show(5);
     else refresh();
   };
   const reviseAction = revise.onclick;

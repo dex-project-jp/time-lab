@@ -117,7 +117,7 @@ input, select, textarea {
 #payrollExportSend {width: 100%;}
 
 /* Employee setup and the monthly payroll flow. */
-#employeeEditor132,#employeeManager132,#payrollSyncDialog{max-width:540px}
+#employeeEditor132,#employeeReview,#employeeManager132,#payrollSyncDialog{max-width:540px}
 #employeeSettings08>summary,#employeeSettings08>p{display:none}
 #employeeSettings08{margin:0;padding:0;border:0}
 #employeeSettings08 .form-grid{margin:0 0 14px}
@@ -155,7 +155,7 @@ input, select, textarea {
 .main-nav{position:fixed;z-index:12;inset:auto 0 0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#171711;border:0;border-top:1px solid var(--border);padding:4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 .main-nav button{min-height:48px;padding:8px 2px;border-bottom:2px solid transparent;font-size:13px;font-weight:700}
 .main-nav button.active{background:#292414;color:var(--gold);border-bottom-color:var(--gold)}
-body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 #work h1,#employeeManager132 h1,#payrollHistory14 h1,#data h1{font-size:1.5rem;margin:0 0 .45rem}
 #historyRecords14{margin-top:1rem}
 #historyRecords14 summary,#employeeList132 h4,#pastList133 summary{overflow-wrap:anywhere}
@@ -184,12 +184,25 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
 #work[data-pay-step="4"]>[data-step-panel]:not([data-step-panel="4"]),
 #work[data-pay-step="5"]>[data-step-panel]:not([data-step-panel="5"]){display:none!important}
 #work>[data-step-panel]{min-width:0}
-#payStepControls{display:flex;justify-content:space-between;gap:12px;margin-top:12px;padding-bottom:8px}
-#payStepControls button{min-height:48px;min-width:44%}
-#payStepControls button:last-child{margin-left:auto}
+#payChoiceTitle{font-size:1rem;margin:1rem 0 .5rem}
+#toast{bottom:calc(72px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px)}
+#tablePreview input[type=checkbox]{accent-color:var(--gold)}
+#pay07Panel .actions:empty{display:none}
+#payStepControls,.row-selection,#employeeReview>.actions,#employeeEditor132>.actions,#tableEditor>.actions,#payrollSyncDialog>.actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px
+}
+#payStepControls{scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom));padding-bottom:8px}
+#payStepControls button,.row-selection button,#employeeReview button,#employeeEditor132>.actions button,#tableEditor>.actions button,#payrollSyncDialog>.actions button{
+  width:100%;min-height:48px;padding:10px 6px
+}
+#payStepControls button:not(.secondary){grid-column:2}
+.row-selection #confirmReadableRows{font-size:inherit}
+#saveTable,#saveSavedChecks08{display:block;min-height:48px;width:100%;margin-top:10px}
+#tableStatus,#savedCheckStatus08{margin:10px 0 0;font-size:.9rem}
+#tableStatus:empty,#savedCheckStatus08:empty{display:none}
+#tableDraftActions148>p:last-child{margin:0}
 .pay-person-step{display:block;width:100%;min-height:52px;text-align:left;margin:8px 0;overflow-wrap:anywhere}
 .pay-person-step span{display:block;color:var(--muted);font-size:.85rem}
-.pay-person-step[aria-pressed=true]{border-color:var(--gold)}
 .pay-step-totals,.pay-step-lines{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .7rem}
 .pay-step-totals dd,.pay-step-lines dd{margin:0;text-align:right}
 .pay-step-totals :nth-last-child(-n+2){font-weight:700;color:var(--gold)}
@@ -197,7 +210,7 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
 #stepReviewSummary .pay-step-lines{border-bottom:1px solid var(--border);padding-bottom:.65rem}
 #stepAttendanceTools{min-width:0}
 #work[data-pay-step="3"] .pay-columns{display:block}
-#work[data-pay-step="4"] #freezePay07,#work[data-pay-step="4"] #revisePay07{min-height:48px;width:100%}
+#work[data-pay-step="4"] #revisePay07{min-height:48px;width:100%}
 #work[data-pay-step="5"] #outputActions132 button{min-height:48px}
 #payProgress button{font:inherit;min-width:0;min-height:44px;padding:5px 1px}
 #payProgress span{display:grid;align-content:center;min-height:44px}
@@ -215,8 +228,20 @@ dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-
 .photo-removal-list button{flex-shrink:0}
 
 #employeeManager132 .list-heading{flex-wrap:wrap}
-#employeeList132 .actions{display:flex;flex-wrap:wrap}
+#employeeList132 .actions{display:grid;grid-template-columns:minmax(0,1.45fr) repeat(2,minmax(0,1fr));gap:8px}
+#employeeList132 .actions button{padding-inline:4px}
+#employeeList132 [data-move-down]{grid-column:2/-1}
 #employeeList132 .actions button,#reorderEmployees142{min-height:44px;min-width:44px}
+#employeeReview{overflow-wrap:anywhere}
+#reviewEmployeeTitle{margin:0 0 .5rem}
+#employeeReviewBody h3,#employeeReviewBody p{margin:0 0 .45rem}
+#employeeReviewBody h4{color:var(--gold);margin:1rem 0 .25rem}
+#employeeReviewBody dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+#employeeReviewBody dt,#employeeReviewBody dd{margin:0;padding:.42rem 0;border-bottom:1px solid var(--border)}
+#employeeReviewBody dt{color:#c5c3b6}
+#employeeReviewBody dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#employeeReviewBody details p{font-size:.9rem}
+#employeeReview>.actions{margin-top:1.25rem}
 
 #employeeMonth132 > label,.form-grid > label,.time-grid > label{min-width:0}
 input:is([type=month],[type=date],[type=time]){

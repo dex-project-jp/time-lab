@@ -89,9 +89,9 @@ async function openPayrollExport(forCompany, historical = null, {pdfOnly=false} 
   const fallback = forCompany ?
     'まとめて共有できない場合は「その他の操作」からZIPをお使いください。' :
     'まとめて共有できない場合は「その他の操作」からファイルを保存し、手動で添付してください。';
-  const title = historical ? '確定明細を再出力' : forCompany ? '管理会社へ送る' : 'パソコンへ送る';
+  const title = historical ? '確定明細の再出力' : forCompany ? '管理会社へ送信' : 'PCへ送信';
   const context = historical ? historical.name+' / '+historical.month : employee().name+' / '+salaryMonth();
-  setupPayrollExport(title,context,pdfOnly ? 'PDFを共有' : forCompany ? 'この内容で送る' : 'PDFとExcelを送る');
+  setupPayrollExport(title,context,pdfOnly ? 'PDF共有' : forCompany ? '送信' : 'PDF・Excel送信');
 
   try {
     await saveQueue;
@@ -192,7 +192,7 @@ function openPayrollSend({id, month, name, snapshot, revisionDate}) {
   const run = ++exportRun;
   const current = () => exportDialog.open && run === exportRun;
   const context = [name,month+'給与',revisionDate && revisionDate+'確定版'].filter(Boolean).join(' / ');
-  setupPayrollExport('給与明細を送る',context,'送信する',true);
+  setupPayrollExport('明細送信',context,'送信',true);
   const checks = [...sendChoices.querySelectorAll('input')];
   for (const check of checks) check.checked = check.value !== 'excel';
   const count = $('#payrollSendPhotoCount');

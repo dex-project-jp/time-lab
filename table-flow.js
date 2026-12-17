@@ -133,8 +133,7 @@ $('#tablePreview').onchange = event => {
   const index = event.target.dataset.confirmTable;
   if (index===undefined || !tableDraft) return;
   tableDraft.rows[+index].confirmed = event.target.checked;
-  updateTableSelectionLabel();
-  renderAttendance();
+  updateSelectedDays(event.target);
 };
 function openTableEditor(index,slot) {
   tableEditIndex = index;
@@ -167,18 +166,26 @@ $('#saveTableEdit').onclick = () => {
     TableCore.validate(rows,salaryMonth(),employee().id);
     tableDraft.rows = rows.sort((a,b)=>a.date.localeCompare(b.date));
     $('#tableEditor').close();
-      showTableDraft();
-    renderAttendance();
+    showTableDraft();
+    updateSelectedDays($('#tablePreview'));
   } catch (error) { $('#editTableError').textContent = error.message; }
 };
 function selectTableRows(checked) {
   if (!tableDraft) return;
   for (const row of tableDraft.rows) row.confirmed = checked;
-  showTableDraft();
-  $('#tableStatus').textContent = checked
-    ? tableDraft.rows.length+'日を選びました。「要確認」の日は修正するか、チェックを外してください。'
-    : 'すべてのチェックを外しました。';
+  for (const box of document.querySelectorAll('#tablePreview [data-confirm-table]')) box.checked = checked;
+  updateSelectedDays($('#confirmReadableRows'));
+}
+function updateSelectedDays(anchor) {
+  const selected = tableDraft.rows.filter(row=>row.confirmed);
+  const issues = selected.filter(row=>TableCore.selectionIssue(row)).length;
+  $('#tableStatus').textContent = !selected.length ? '選択なし' :
+    selected.length+'日を選択。'+(issues ? '要確認の'+issues+'日は修正するか、選択を外してください。' : '');
+  // The totals above the long list may change height. Keep the active row or button in place.
+  const top = anchor.getBoundingClientRect().top;
   renderAttendance();
+  const shift = anchor.getBoundingClientRect().top-top;
+  if (shift) window.scrollBy(0,shift);
 }
 $('#confirmReadableRows').onclick = () => selectTableRows(true);
 $('#clearReadableRows08').onclick = () => selectTableRows(false);

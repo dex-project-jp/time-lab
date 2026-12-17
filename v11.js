@@ -49,7 +49,7 @@ payRows = function (side, period, result) {
         <label>金額（円）<input type="number" inputmode="numeric" min="0" max="1000000000" step="1" placeholder="未入力・未計算" data-pay-field="amount"
           value="${item.calc === 'manual' ? item.amount : result.deductions.find(row=>row.id===item.id)?.amount ?? ''}" ${item.calc !== 'manual'?'disabled':''}></label>
         ${standard ? `<p class="muted" data-deduction-note12>${esc(hint || '')}</p>` : ''}
-        ${standard ? `<button type="button" class="secondary" data-open-deduction12>計算設定を開く</button>` : `<button type="button" class="secondary" data-remove-pay="${esc(item.id)}">削除</button>`}
+        ${standard ? `<button type="button" class="secondary" data-open-deduction12>計算設定</button>` : `<button type="button" class="secondary" data-remove-pay="${esc(item.id)}">削除</button>`}
       </div>`;
     }).join('');
 };
@@ -124,7 +124,7 @@ residencyForm16.innerHTML = `
       <option value="unknown">未確認</option>
     </select>
   </label>
-  <button type="button" class="secondary" id="saveResidency16">居住者区分を保存</button>
+  <button type="button" class="secondary" id="saveResidency16">区分を保存</button>
   <p id="residencyStatus16" role="status"></p>`;
 $('#saveEmployee08').after(residencyForm16);
 const residencySelect16 = $('#employeeResidency16');

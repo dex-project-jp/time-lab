@@ -10,6 +10,9 @@
   const syncDialog = $('#payrollSyncDialog');
   const syncSettings = $('#syncSettings14');
   const syncAnchor = $('#syncSetupAnchor14');
+  const work = $('#work');
+  let workPosition;
+  const workContext = () => state && [state.selected,salaryMonth(),work.dataset.payStep].join(':');
 
   function options(select, values, allLabel) {
     const previous = select.value;
@@ -77,8 +80,8 @@
         pdf:()=>openPayrollExport(false,historical,{pdfOnly:true})
       });
     };
-    item.append(status,exportButton('給与明細を見る',()=>open(snapshot,name)));
-    const sendButton = (version, label = '給与明細を送る', revisionDate = '') => {
+    item.append(status,exportButton('明細確認',()=>open(snapshot,name)));
+    const sendButton = (version, label = '明細送信', revisionDate = '') => {
       const button = exportButton(label,()=>openPayrollSend({
         ...entry,snapshot:version,name:version.employeeName ?? name,revisionDate
       }));
@@ -94,9 +97,9 @@
       for (const version of entry.previous) {
         const date = new Date(version.at);
         const label = Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ja-JP');
-        previous.append(exportButton(label ? label+'の明細' : '明細を見る',
+        previous.append(exportButton(label ? label+'の明細' : '明細確認',
           ()=>open(version,version.employeeName ?? name)),
-          sendButton(version,label ? label+'の明細を送る' : '以前の明細を送る',label));
+          sendButton(version,label ? label+'の明細送信' : '以前の明細送信',label));
       }
       item.append(previous);
     }
@@ -137,6 +140,10 @@
 
   historyMonth.onchange = historyEmployee.onchange = renderHistory;
   window.showTimeLabPage14 = (page,{archive=false,past=false}={}) => {
+    if (!work.hidden && page!=='work' && state && !employee()?.archivedAt132) {
+      workPosition = {context:workContext(),top:window.scrollY};
+    }
+    const returning = page==='work' && work.hidden && !archive;
     if (!archive) window.closeArchiveView14();
     for (const button of buttons) {
       const active = button.dataset.tab===page;
@@ -161,7 +168,7 @@
       syncAnchor.after(syncSetup);
       syncDialog.append(syncStatus);
     }
-    window.scrollTo(0,0);
+    window.scrollTo(0,returning && workPosition && workPosition.context===workContext() ? workPosition.top : 0);
   };
   for (const button of buttons) button.onclick = () => window.showTimeLabPage14(button.dataset.tab);
 })();

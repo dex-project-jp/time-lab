@@ -61,7 +61,7 @@ monthlySpecial148.innerHTML = `
     </label>
     <small id="specialAmount09"></small>
     <details><summary>計算式・翌月の設定</summary>
-      <button class="secondary" type="button" id="resetSpecial148">今月の手入力を解除</button>
+      <button class="secondary" type="button" id="resetSpecial148">手入力を解除</button>
       <label><input type="checkbox" data-extra09="special.enabled"> 特別給与の計算式を使用する</label>
       <label>今月の n <input inputmode="numeric" type="number" min="0" step="1" data-extra09="special.n"></label>
       <label>A（円・翌月も使用） <input inputmode="numeric" type="number" min="0" step="1" data-extra09="special.a"></label>
@@ -220,10 +220,10 @@ vaultPanel09.id = 'vault09';
 vaultPanel09.innerHTML = `<summary>給与振込口座</summary>
   <p id="vaultMask09"></p>
   <p class="muted">口座情報はこの端末のブラウザ内で暗号化します。勤怠・給与のバックアップには含まれません。パスフレーズを忘れると開けません。</p>
-  <button type="button" id="vaultShow09">表示・編集する</button>
+  <button type="button" id="vaultShow09">表示・編集</button>
   <div id="vaultAccess09" hidden>
     <label>口座用パスフレーズ（12文字以上） <input type="password" id="vaultPass09" autocomplete="off"></label>
-    <button type="button" id="vaultUnlock09">口座を表示</button>
+    <button type="button" id="vaultUnlock09">口座表示</button>
     <div id="vaultFields09" hidden>
       <label>金融機関名 <input data-bank09="bank" maxlength="100" autocomplete="off"></label>
       <label>金融機関コード（任意） <input data-bank09="bankCode" maxlength="4" inputmode="numeric" autocomplete="off"></label>
@@ -234,7 +234,7 @@ vaultPanel09.innerHTML = `<summary>給与振込口座</summary>
       <label>口座名義（カタカナ） <input data-bank09="holder" maxlength="100" autocomplete="off"></label>
       <button type="button" id="vaultSave09">暗号化して保存</button>
     </div>
-    <button type="button" class="secondary" id="vaultHide09">表示を閉じる</button>
+    <button type="button" class="secondary" id="vaultHide09">閉じる</button>
   </div><p role="status" id="vaultStatus09"></p>`;
 $('#employeeSettings08').append(vaultPanel09);
 
