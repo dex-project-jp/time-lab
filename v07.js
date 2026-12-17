@@ -36,6 +36,7 @@ $('#startPay07').onclick = async () => {
     const period = PayrollCore.create(salaryMonth(),store.profiles[id],periodOptions(),employee().name,store.specialProfiles?.[id]);
     if (typeof applyDeductionItems11 === 'function') applyDeductionItems11(period);
     if (typeof applyDeductionProfile10 === 'function') applyDeductionProfile10(period);
+    if (periodOptions().mode === 'fixed') PayrollExtras.completeFixedDeductions(period,store,id);
     if (typeof extrasFor09 === 'function') period.extras09 = extrasFor09(period,true);
     store.periods[payKey()] = period;
     await persistPay();

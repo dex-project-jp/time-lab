@@ -18,6 +18,7 @@ livePay = function () {
   const profile = payStore().extraProfiles09?.[employee().id]?.deductionSettings10;
   let earnings = period.earnings;
   if (plan.mode === 'fixed') {
+    if (!employee().archivedAt132) PayrollExtras.completeFixedDeductions(period,payStore(),employee().id);
     const base = earnings.find(item => item.id === 'base') ?? earnings.find(item => item.source === 'attendance');
     earnings = earnings.map(item => item === base ? {...item,source:'attendance'}
       : item.source === 'attendance' ? {...item,source:'manual'} : item);

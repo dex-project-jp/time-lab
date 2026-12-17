@@ -26,6 +26,43 @@ function defaults(period, profile = {}, mode, fresh = false) {
 
 const housingKeys = ['housing','utilities'];
 
+// Recognize older manual entries as well as the current automatic rows.
+function matchesDeduction(item, standard) {
+  const name = item.name.normalize('NFKC').trim();
+  return item.id === standard.id || item.calc === standard.calc || item.overrideFor === standard.calc ||
+    name === standard.name || (standard.id === 'ei' && name === '雇用保険');
+}
+
+function employeeDeductions(store, employeeId, mode, period) {
+  const defaults = root.PayrollCore.items().deductions;
+  const template = store.profiles?.[employeeId]?.deductions ?? defaults;
+  const saved = store.extraProfiles09?.[employeeId]?.deductionItems11 ?? {};
+  const items = new Map(template.map(item => [item.id,item]));
+  for (const [id,item] of Object.entries(saved)) {
+    if (item) items.set(id,item);
+    else items.delete(id);
+  }
+  const rows = [...items.values()];
+  const draft = period && !period.snapshot ? period.deductions : [];
+  const statutory = defaults.flatMap(standard => {
+    const match = item => matchesDeduction(item,standard);
+    const row = draft.find(match) ?? rows.find(match);
+    if (row) return [row];
+    return mode === 'fixed' && saved[standard.id] !== null ? [standard] : [];
+  });
+  const other = rows.filter(item => (item.recurring || saved[item.id]) &&
+    !defaults.some(standard => matchesDeduction(item,standard)));
+  return {statutory,other};
+}
+
+function completeFixedDeductions(period, store, employeeId) {
+  if (period.snapshot) return;
+  const {statutory} = employeeDeductions(store,employeeId,'fixed',period);
+  for (const item of statutory) {
+    if (!period.deductions.includes(item)) period.deductions.push(structuredClone(item));
+  }
+}
+
 function standardDeduction(store, employeeId, key) {
   const profile = store.extraProfiles09?.[employeeId];
   if (profile?.[key]) return profile[key];
@@ -256,6 +293,6 @@ function validateStore(store, employees) {
   }
 }
 
-root.PayrollExtras = {labels, find, defaults, housingKeys, standardDeduction, usesHousingDeductions, effectiveStandardDeduction, periodExtras, calculate, calculateLeave, validateStore};
+root.PayrollExtras = {labels, find, defaults, housingKeys, employeeDeductions, completeFixedDeductions, standardDeduction, usesHousingDeductions, effectiveStandardDeduction, periodExtras, calculate, calculateLeave, validateStore};
 if (typeof module !== 'undefined') module.exports = root.PayrollExtras;
 })(typeof window !== 'undefined' ? window : globalThis);

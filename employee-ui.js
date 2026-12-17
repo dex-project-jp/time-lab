@@ -291,15 +291,24 @@
       const amount = !housing ? 'なし' : item ? yen(item.enabled ? item.amount : 0) : '未設定';
       return [key==='housing' ? '家賃' : '水道光熱費',amount];
     });
-    const items = new Map((template.deductions ?? []).filter(item=>item.recurring).map(item=>[item.id,item]));
-    for (const [id,item] of Object.entries(profile.deductionItems11 ?? {})) items.set(id,item);
-    for (const item of items.values()) {
-      if (!item || PayrollExtras.housingKeys.some(key=>PayrollExtras.find([item],key))) continue;
-      deductions.push([item.name,item.enabled===false ? 'なし' : item.calc==='manual' ? yen(item.amount) : '自動計算']);
+    const tax = PayrollCore.deductionSettings12(period?.settings ?? template.settings ?? PayrollCore.defaults(month),
+      profile.deductionSettings10 ?? {});
+    const {statutory,other} = PayrollExtras.employeeDeductions(store,person.id,conditions[0].mode,period);
+    for (const item of [...statutory,...other]) {
+      if (PayrollExtras.housingKeys.some(key=>PayrollExtras.find([item],key))) continue;
+      const insurance = item.calc==='employment';
+      const custom = tax.eiMethod11==='custom';
+      const off = item.enabled===false || (insurance && !custom && tax.insured==='no');
+      const pending = insurance && !custom && tax.insured!=='yes';
+      deductions.push([item.name,off ? 'なし' : item.calc==='manual' ? yen(item.amount)
+        : pending ? '加入状況を確認' : '自動計算']);
+      if (insurance && !off && !pending) {
+        const rate = custom ? tax.eiCustomRate11 : Number((tax.eiRate*100).toFixed(6));
+        if (Number.isFinite(rate)) deductions.push(['雇用保険料率',rate+'%'+(custom?'（Excel方式）':'（本人負担）')]);
+      }
     }
     group('標準控除',deductions);
 
-    const tax = PayrollCore.deductionSettings12(period?.settings ?? template.settings ?? {},profile.deductionSettings10 ?? {});
     let bank;
     try { bank = vaultRecord09(person.id) ? '登録済み' : '未登録'; }
     catch { bank = '確認できません'; }
