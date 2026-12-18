@@ -291,20 +291,25 @@
       const amount = !housing ? 'なし' : item ? yen(item.enabled ? item.amount : 0) : '未設定';
       return [key==='housing' ? '家賃' : '水道光熱費',amount];
     });
-    const tax = PayrollCore.deductionSettings12(period?.settings ?? template.settings ?? PayrollCore.defaults(month),
-      profile.deductionSettings10 ?? {});
+    const periodSettings = {...(period?.settings ?? template.settings ?? PayrollCore.defaults(month)),
+      payDate:period?.settings?.payDate ?? PayrollCore.defaults(month).payDate};
+    const tax = period?.snapshot?.settings ?? PayrollCore.officialEISettings(
+      PayrollCore.deductionSettings12(periodSettings, profile.deductionSettings10 ?? {}),month);
     const {statutory,other} = PayrollExtras.employeeDeductions(store,person.id,conditions[0].mode,period);
     for (const item of [...statutory,...other]) {
       if (PayrollExtras.housingKeys.some(key=>PayrollExtras.find([item],key))) continue;
-      const insurance = item.calc==='employment';
+      const insurance = item.calc==='employment' || PayrollCore.isOfficialEI(tax.payDate) && (item.id==='ei'||item.overrideFor==='employment');
       const custom = tax.eiMethod11==='custom';
       const off = item.enabled===false || (insurance && !custom && tax.insured==='no');
       const pending = insurance && !custom && tax.insured!=='yes';
-      deductions.push([item.name,off ? 'なし' : item.calc==='manual' ? yen(item.amount)
-        : pending ? '加入状況を確認' : '自動計算']);
+      deductions.push([item.name,off ? 'なし' : item.calc==='manual' && !(insurance&&tax.eiMethod11==='official') ? yen(item.amount)
+        : pending ? '加入状況を確認' : insurance && tax.eiMethod11==='official' && tax.eiRate===null ? '公式料率の登録待ち' : '自動計算']);
       if (insurance && !off && !pending) {
-        const rate = custom ? tax.eiCustomRate11 : Number((tax.eiRate*100).toFixed(6));
+        const rate = custom ? tax.eiCustomRate11 : tax.eiRate==null ? null : Number((tax.eiRate*100).toFixed(6));
         if (Number.isFinite(rate)) deductions.push(['雇用保険料率',rate+'%'+(custom?'（Excel方式）':'（本人負担）')]);
+      }
+      if (insurance && !period?.snapshot && !PayrollCore.isOfficialEI(tax.payDate)) {
+        deductions.push(['2027年1月支払い以降','Excel方式は使わず、加入者のみ公式料率（締切日が2027年3月まで：本人負担0.5%）']);
       }
     }
     group('標準控除',deductions);

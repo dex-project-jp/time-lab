@@ -35,16 +35,19 @@ payRows = function (side, period, result) {
   if (side !== 'deductions') return priorRows11(side,period,result);
   if (period.snapshot) return result.deductions.map(item => `<p class="deductionLine11"><span>${esc(item.name)}</span><strong>${yen(item.amount)}</strong></p>`).join('');
   return period.deductions.filter(item => !['housing','utilities'].some(key => PayrollExtras.find([item],key)))
-    .map(item => {
+    .map(stored => {
+      const enforced = PayrollCore.isOfficialEI(result.settings.payDate) &&
+        (stored.id==='ei'||stored.calc==='employment'||stored.overrideFor==='employment');
+      const item = enforced ? {...stored,calc:'employment'} : stored;
       const standard = ['tax','ei'].includes(item.id) || item.calc !== 'manual' || !!item.overrideFor;
       const auto = item.overrideFor ?? (item.calc === 'manual' ? (item.id === 'tax' ? 'income' : 'employment') : item.calc);
       const disabled = item.enabled === false;
       const computed = result.deductions.find(row=>row.id===item.id);
       const hint = standard && !disabled && item.calc !== 'manual' &&
-        (computed?.amount == null || computed?.method === 'custom') ? computed?.note : '';
+        (computed?.amount == null || ['custom','official'].includes(computed?.method)) ? computed?.note : '';
       return `<div class="pay-item deduction11" data-pay-side="deductions" data-pay-id="${esc(item.id)}">
         <label class="deductionLine11"><span>${standard ? esc(item.name) : '控除項目'}</span><input aria-label="${esc(item.name)}を控除する" type="checkbox" data-pay-field="enabled" ${disabled?'':'checked'}></label>
-        ${standard ? `<label>計算方法<select data-pay-field="calc"><option value="${auto}" ${item.calc !== 'manual'?'selected':''}>自動計算</option><option value="manual" ${item.calc === 'manual'?'selected':''}>手入力</option></select></label>`
+        ${standard ? `<label>計算方法<select data-pay-field="calc" ${enforced?'disabled':''}><option value="${auto}" ${item.calc !== 'manual'?'selected':''}>自動計算</option><option value="manual" ${item.calc === 'manual'?'selected':''}>手入力</option></select></label>`
           : `<label>名称<input data-pay-field="name" maxlength="80" value="${esc(item.name)}"></label>`}
         <label>金額（円）<input type="number" inputmode="numeric" min="0" max="1000000000" step="1" placeholder="未入力・未計算" data-pay-field="amount"
           value="${item.calc === 'manual' ? item.amount : result.deductions.find(row=>row.id===item.id)?.amount ?? ''}" ${item.calc !== 'manual'?'disabled':''}></label>
@@ -74,10 +77,23 @@ modes11.innerHTML = `
     <option value="ceil10">10円単位で切り上げ</option><option value="floor">1円未満切り捨て</option><option value="round">1円未満四捨五入</option><option value="ceil">1円未満切り上げ</option>
   </select></label>
   <button type="button" class="secondary" id="excelPreset11">Excelと同じ設定（1.45%・10円切り上げ）</button>`;
-payrollSettings11.querySelector('summary').after(modes11);
+const insuranceOfficial11=document.createElement('p');
+insuranceOfficial11.className='muted';
+insuranceOfficial11.hidden=true;
+payrollSettings11.querySelector('summary').after(modes11,insuranceOfficial11);
+const renderOfficial11=renderPay07;
+renderPay07=function(...args){
+  if(!state)return renderOfficial11(...args);
+  const period=payPeriod();
+  const official=PayrollCore.isOfficialEI(period?.settings?.payDate);
+  modes11.hidden=official;
+  insuranceOfficial11.hidden=!official;
+  if(official)insuranceOfficial11.textContent='1月支払分以降は加入者だけ、賃金締切日に対応した公式の本人負担率で計算します。';
+  return renderOfficial11(...args);
+};
 $('#excelPreset11').onclick = async () => {
   const period = payPeriod();
-  if (!period || period.snapshot) return;
+  if (!period || period.snapshot || PayrollCore.isOfficialEI(period.settings.payDate)) return;
   const preset = {eiMethod11:'custom',eiCustomRate11:1.45,eiCustomRounding11:'ceil10'};
   Object.assign(period.settings,preset);
   for (const key of Object.keys(preset)) rememberDeductionProfile10(period,key);
@@ -162,7 +178,7 @@ renderPay07 = function (keepRows = false) {
       const id = note.closest('[data-pay-id]').dataset.payId;
       const row = result.deductions.find(item => item.id === id);
       note.textContent = row?.enabled !== false && row?.calc !== 'manual' &&
-        (row?.amount == null || row?.method === 'custom') ? row?.note ?? '' : '';
+        (row?.amount == null || ['custom','official'].includes(row?.method)) ? row?.note ?? '' : '';
       note.hidden = !note.textContent;
     }
     subtotal12.hidden = result.deductionTotal !== null;
