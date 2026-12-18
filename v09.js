@@ -24,8 +24,8 @@ livePay = function () {
       : item.source === 'attendance' ? {...item,source:'manual'} : item);
     if (!base) earnings.push({id:'base',name:'基本給',kind:'salary',source:'attendance',amount:0,eiBase:true});
   }
-  const draft = {...period,earnings,settings:PayrollCore.deductionSettings12(period.settings,profile ?? {})};
-  return PayrollExtras.calculate(draft, extrasFor09(period), plan, rows, taxFor(period.settings.taxYear),
+  const draft = payrollTaxSettings({...period,earnings,settings:PayrollCore.deductionSettings12(period.settings,profile ?? {})});
+  return PayrollExtras.calculate(draft, extrasFor09(period), plan, rows, taxFor(draft.settings.taxYear),
     employeeHistory().length ? plan.specialSalary : undefined, true);
 };
 
