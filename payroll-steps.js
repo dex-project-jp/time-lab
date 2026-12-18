@@ -114,6 +114,8 @@
   const syncState = document.createElement('p');
   syncState.setAttribute('role','status');
   const outputActions = $('#outputActions132');
+  const recalculate = button('再計算',()=>window.openPayrollRecalculation(employee().id,salaryMonth()));
+  recalculate.id = 'recalculateCurrentPay';
   const share = $('#exportPC12');
   share.textContent = '明細送信';
   share.onclick = () => {
@@ -127,7 +129,7 @@
   legacyTitle.textContent = 'その他の送信方法';
   legacyOutput.append(legacyTitle,company,
     exportButton('PDF・Excel出力',()=>openPayrollExport(false)));
-  sending.append(sendSummary,syncState,outputActions,legacyOutput);
+  sending.append(sendSummary,syncState,outputActions,legacyOutput,recalculate);
   const resultActions = document.createElement('div');
   resultActions.className = 'actions';
   resultActions.append(button('Googleで同期完了を確認した',()=>recordSync('done')),
@@ -152,8 +154,13 @@
   work.append(controls);
 
   function modeFor(person,month) {
-    const legacy = EmployeeCore.legacy(person,payStore(),state.payPeriods?.[person.id+':'+month]);
-    return EmployeeCore.at(payStore().employeeConditions?.[person.id],PeriodCore.period(month).start,legacy);
+    const key = person.id+':'+month;
+    const snapshot = payStore().periods?.[key]?.snapshot ?? window.legacyFixedPeriod132(person.id,month)?.snapshot;
+    if (snapshot?.options?.mode) {
+      return {...snapshot.options,monthlyBase:snapshot.earnings.find(item=>item.source==='attendance' || item.id==='base')?.amount};
+    }
+    const legacy = EmployeeCore.legacy(person,payStore(),state.payPeriods?.[key]);
+    return EmployeeCore.current(payStore().employeeConditions?.[person.id],legacy);
   }
 
   function rowFor(person,month) {
@@ -230,6 +237,94 @@
     target.append(totals);
   }
 
+  const recalcDialog = $('#recalculatePay');
+  const cancelRecalc = $('#cancelRecalculation');
+  const saveRecalc = $('#saveRecalculation');
+  const recalcStatus = $('#recalculateStatus');
+  cancelRecalc.onclick = () => recalcDialog.close();
+  recalcDialog.addEventListener('cancel',event=>{
+    if (cancelRecalc.disabled) event.preventDefault();
+  });
+  recalcDialog.addEventListener('close',()=>{ if (!recalcDialog.open) saveRecalc.onclick = null; });
+
+  window.openPayrollRecalculation = (id,month,onSaved) => {
+    const person = state.employees.find(item=>item.id===id);
+    const key = id+':'+month;
+    const periods = payStore().periods;
+    const saved = periods?.[key];
+    if (!person || person.archivedAt132 || !saved?.snapshot || saved.legacyFixed132 || saved.month!==month) {
+      toast('確定済みの給与を選び直してください。');
+      return;
+    }
+    const before = saved.snapshot;
+    const amounts = $('#recalculateAmounts');
+    amounts.replaceChildren();
+    $('#recalculatePerson').textContent = person.name+' ／ '+month+'給与';
+    $('#recalculateTerms').textContent = '';
+    recalcStatus.textContent = '';
+    cancelRecalc.disabled = false;
+    saveRecalc.disabled = true;
+    saveRecalc.onclick = null;
+    try {
+      // Work on a private copy. Opening the preview never unlocks the original.
+      const draft = PayrollCore.revise(structuredClone(saved));
+      const result = calculateEmployeePay09(draft,person,{useCurrentBase:true});
+      const terms = result.employeeConditions[0];
+      $('#recalculateTerms').textContent = terms.mode==='fixed'
+        ? '月額基本給 '+yen(terms.monthlyBase) : '基本時給 '+yen(terms.rate);
+      const basic = pay => pay.earnings.find(item=>item.source==='attendance' || item.id==='base')?.amount;
+      for (const [name,previous,next] of [
+        ['基本給',basic(before),basic(result)],['支給総額',before.gross,result.gross],
+        ['控除総額',before.deductionTotal,result.deductionTotal],['差引支給額',before.net,result.net]
+      ]) {
+        const row = amounts.insertRow();
+        const label = document.createElement('th');
+        label.scope = 'row';
+        label.textContent = name;
+        row.append(label);
+        row.insertCell().textContent = yen(previous);
+        row.insertCell().textContent = yen(next);
+      }
+      recalcStatus.textContent = [...result.errors,...result.warnings].join('\n');
+      saveRecalc.disabled = !result.ready;
+      saveRecalc.onclick = async () => {
+        if (saveRecalc.disabled || !recalcDialog.open) return;
+        saveRecalc.disabled = true;
+        if (payStore().periods?.[key]!==saved || saved.snapshot!==before || person.archivedAt132 ||
+            PayrollCore.attendanceKey(PeriodCore.rows(state,id,month))!==result.attendanceFingerprint) {
+          recalcStatus.textContent = '内容が変わりました。もう一度、再計算してください。';
+          return;
+        }
+        cancelRecalc.disabled = true;
+        const next = {...draft};
+        try {
+          PayrollCore.freeze(next,{...result,employeeName:person.name},new Date().toISOString());
+          delete next.attendanceRevisionPending;
+          periods[key] = next;
+          await persistState();
+        } catch {
+          if (periods[key]===next) periods[key] = saved;
+          recalcStatus.textContent = '保存できませんでした。元の給与を残しました。';
+          saveRecalc.disabled = false;
+          return;
+        } finally {
+          cancelRecalc.disabled = false;
+        }
+        put(receiptPrefix+key,null);
+        syncAttempt = syncAttempt.filter(item=>item.key!==key);
+        recalcDialog.close();
+        if (employee()?.id===id && salaryMonth()===month) renderPay07();
+        else refresh();
+        onSaved?.();
+        toast(month+'の給与を上書きしました。');
+      };
+    } catch (error) {
+      recalcStatus.textContent = error.message;
+    }
+    recalcDialog.showModal();
+    recalcDialog.scrollTop = 0;
+  };
+
   function refresh() {
     if (!state) return;
     const person = employee();
@@ -239,6 +334,7 @@
     selectionCards(person,month);
     const period = person && payPeriod();
     const locked = Boolean(period?.snapshot);
+    recalculate.hidden = !locked || !!person?.archivedAt132 || !!period?.legacyFixed132;
     const recheck = Boolean(!locked && period?.attendanceRevisionPending);
     recalculationNotice.hidden = !recheck;
     freeze.textContent = recheck ? '給与再確定' : '給与確定';

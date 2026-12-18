@@ -80,7 +80,14 @@
         pdf:()=>openPayrollExport(false,historical,{pdfOnly:true})
       });
     };
-    item.append(status,exportButton('明細確認',()=>open(snapshot,name)));
+    const actions = document.createElement('div');
+    actions.className = 'history-pay-actions';
+    actions.append(exportButton('明細確認',()=>open(snapshot,name)));
+    item.append(status,actions);
+    const period = payStore().periods?.[entry.id+':'+month];
+    if (!past && !pending && period?.snapshot && !period.legacyFixed132) {
+      actions.append(exportButton('再計算',()=>window.openPayrollRecalculation(entry.id,month,renderHistory)));
+    }
     const sendButton = (version, label = '明細送信', revisionDate = '') => {
       const button = exportButton(label,()=>openPayrollSend({
         ...entry,snapshot:version,name:version.employeeName ?? name,revisionDate

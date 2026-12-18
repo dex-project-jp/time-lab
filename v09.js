@@ -12,22 +12,35 @@ function extrasFor09(period, fresh = false) {
 livePay = function () {
   const period = payPeriod();
   if (!period || period.snapshot) return priorLivePay09();
-  const plan = employeePlan();
+  return calculateEmployeePay09(period,employee());
+};
+
+// History can be open for a different employee and month from the current form.
+function calculateEmployeePay09(period,person,{useCurrentBase=false}={}) {
+  const store = payStore();
+  const rows = PeriodCore.rows(state,person.id,period.month);
+  const plan = employeePlan(person,period.month,period,rows);
+  if (useCurrentBase) {
+    delete period.fixedBase132;
+    if (plan.mode==='daily' || (plan.mode==='hourly' && !period.earnings.some(item=>item.source==='attendance'))) {
+      EmployeeCore.connect(period,new Date().toISOString());
+    }
+  }
   if (plan.mode === 'fixed' && period.fixedBase132 != null) plan.base = period.fixedBase132;
-  const rows = PeriodCore.rows(state, employee().id, salaryMonth());
-  const profile = payStore().extraProfiles09?.[employee().id]?.deductionSettings10;
+  const profile = store.extraProfiles09?.[person.id]?.deductionSettings10;
   let earnings = period.earnings;
   if (plan.mode === 'fixed') {
-    if (!employee().archivedAt132) PayrollExtras.completeFixedDeductions(period,payStore(),employee().id);
+    if (!person.archivedAt132) PayrollExtras.completeFixedDeductions(period,store,person.id);
     const base = earnings.find(item => item.id === 'base') ?? earnings.find(item => item.source === 'attendance');
     earnings = earnings.map(item => item === base ? {...item,source:'attendance'}
       : item.source === 'attendance' ? {...item,source:'manual'} : item);
     if (!base) earnings.push({id:'base',name:'基本給',kind:'salary',source:'attendance',amount:0,eiBase:true});
   }
   const draft = payrollTaxSettings({...period,earnings,settings:PayrollCore.deductionSettings12(period.settings,profile ?? {})});
-  return PayrollExtras.calculate(draft, extrasFor09(period), plan, rows, taxFor(draft.settings.taxYear),
-    employeeHistory().length ? plan.specialSalary : undefined, true);
-};
+  const extras = PayrollExtras.periodExtras(period,store,person.id,plan.mode);
+  return PayrollExtras.calculate(draft, extras, plan, rows, taxFor(draft.settings.taxYear),
+    store.employeeConditions?.[person.id]?.length ? plan.specialSalary : undefined, true);
+}
 
 payRows = function (side, period, result) {
   if (period.snapshot) return priorPayRows09(side, period, result);

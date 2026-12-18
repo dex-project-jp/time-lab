@@ -18,7 +18,7 @@
   const advanced = document.createElement('details');
   const advancedTitle = document.createElement('summary');
   advancedTitle.textContent = '従業員の詳細設定';
-  advanced.append(advancedTitle,$('#employeeResidency16').closest('.form-grid'),vaultPanel09,legacySpecialSettings09,$('#empHistory08').closest('details'));
+  advanced.append(advancedTitle,$('#employeeResidency16').closest('.form-grid'),vaultPanel09,legacySpecialSettings09);
   const housingSettings = document.createElement('details');
   housingSettings.innerHTML = `
     <summary>住宅・水道光熱費の設定</summary>
@@ -64,8 +64,7 @@
   const payrollStore = () => state.payrollV07 ||= {profiles:{},periods:{},taxTables:{}};
   const historyFor = person => payStore().employeeConditions?.[person.id] || [];
   const fallbackFor = person => EmployeeCore.legacy(person,payStore(),state.payPeriods?.[person.id+':'+salaryMonth()],payStore().periods?.[person.id+':'+salaryMonth()]);
-  const dateFor = () => PeriodCore.period(currentMonth()).start;
-  const conditionFor = person => EmployeeCore.at(historyFor(person),dateFor(),fallbackFor(person));
+  const conditionFor = person => EmployeeCore.current(historyFor(person),fallbackFor(person));
   const currentMonth = () => salaryMonth() || state.salaryMonth || state.month;
   const defaultSpecial = (name,rate) => ({...PayrollCore.specialDefaults(EmployeeCore.nameKey(name)),rate});
   const defaultCondition = (name,method,from,rate,monthlyBase) => ({
@@ -107,7 +106,6 @@
     $('#monthlyBaseField132').hidden = !fixed;
     $('#empRate08').closest('label').hidden = fixed;
     legacySpecialSettings09.hidden = fixed;
-    $('#effectiveField132').hidden = !editingId;
     special.hidden = fixed;
   }
   mode.addEventListener('change',updateFields);
@@ -119,14 +117,12 @@
       state.selected = person.id;
       render();
       fillEmployeeSettings(true);
-      $('#empStart08').value = dateFor();
     } else {
       $('#empName08').value = '';
       mode.value = 'daily';
       $('#empRate08').value = 1200;
       $('#empMonthlyBase132').value = '';
       $('#empSpecialSalary08').value = 0;
-      $('#empStart08').value = PeriodCore.period(currentMonth()).start;
       $('#empSaturday08').checked = false;
       $('#empWeekday08').value = '';
       $('#empHours08').value = 8;
@@ -170,7 +166,8 @@
       const amount = $(fixed?'#empMonthlyBase132':'#empRate08');
       if (amount.value==='' || !amount.checkValidity()) throw Error(fixed?'月額基本給を入力してください。':'基本時給を入力してください。');
       const rate = fixed ? 0 : PayrollCore.money(amount.value,'基本時給');
-      const from = $('#empStart08').value;
+      // Keep the existing storage key for compatibility with previous backups.
+      const from = existing ? conditionFor(existing).effectiveFrom : '2000-01-01';
       const next = defaultCondition(name,method,from,rate,fixed?PayrollCore.money(amount.value,'月額基本給'):undefined);
       if (!fixed) {
         const week = $('#empWeekday08').value;
@@ -190,15 +187,12 @@
         next.specialSalary = existing ? conditionFor(existing).specialSalary : 0;
       }
       EmployeeCore.validate(next);
-      if (existing && conditionFor(existing).mode!==method && !from.endsWith('-16')) {
-        throw Error('給与方式を変更する場合は、適用開始日を16日にしてください。');
-      }
       const standardAmounts = housingEnabled.checked ? housingInputs.flatMap(input => {
         if (!input.checkValidity()) throw Error('家賃・水道光熱費は0〜10億円の整数で入力してください。');
         if (input.value === input.defaultValue) return [];
         return [[input.dataset.standardDeduction,PayrollCore.money(input.value || 0)]];
       }) : [];
-      const conditions = existing ? EmployeeCore.put(historyFor(existing),next,fallbackFor(existing)) : [next];
+      const conditions = existing ? EmployeeCore.put(historyFor(existing),next) : [next];
       const person = existing || {id:uid(),name,mode:method==='hourly'?'hourly':'daily',rate};
       person.name = name;
       if (!existing) state.employees.push(person);
@@ -236,18 +230,13 @@
   function openReview(person) {
     const store = payStore();
     const month = currentMonth();
-    const {start,end} = PeriodCore.period(month);
-    const history = historyFor(person);
     const profile = store.extraProfiles09?.[person.id] ?? {};
     const template = store.profiles?.[person.id] ?? {};
     const period = store.periods?.[person.id+':'+month];
     const body = $('#employeeReviewBody');
     const name = document.createElement('h3');
     name.textContent = person.name;
-    const dates = document.createElement('p');
-    dates.className = 'muted';
-    dates.textContent = month+'給与　'+start+' 〜 '+end;
-    body.replaceChildren(name,dates);
+    body.replaceChildren(name);
 
     function group(title, rows) {
       const heading = document.createElement('h4');
@@ -263,21 +252,16 @@
       body.append(heading,list);
     }
 
-    const changes = history.filter(c=>c.effectiveFrom>start && c.effectiveFrom<=end)
-      .sort((a,b)=>a.effectiveFrom.localeCompare(b.effectiveFrom));
-    const conditions = [conditionFor(person),...changes];
-    for (const [index,c] of conditions.entries()) {
-      const rows = [['給与方式',labels[c.mode]],
-        c.mode==='fixed' ? ['月額基本給',yen(c.monthlyBase)] : ['基本時給',yen(c.rate)]];
-      if (c.effectiveFrom!=='2000-01-01') rows.push(['適用開始日',c.effectiveFrom]);
-      if (c.mode!=='fixed') {
-        const s = c.special;
-        rows.push(['土曜扱いの曜日',s.enabled ? specialWeekdays[s.weekday] : 'なし']);
-        if (s.enabled) rows.push(['計算時間・倍率',s.hours+'時間 × '+s.multiplier+'倍']);
-      }
-      if (c.specialSalary) rows.push(['特別給与（旧固定額）',yen(c.specialSalary)]);
-      group(index===0 ? '給与条件' : c.effectiveFrom+' から',rows);
+    const condition = conditionFor(person);
+    const rows = [['給与方式',labels[condition.mode]],
+      condition.mode==='fixed' ? ['月額基本給',yen(condition.monthlyBase)] : ['基本時給',yen(condition.rate)]];
+    if (condition.mode!=='fixed') {
+      const s = condition.special;
+      rows.push(['土曜扱いの曜日',s.enabled ? specialWeekdays[s.weekday] : 'なし']);
+      if (s.enabled) rows.push(['計算時間・倍率',s.hours+'時間 × '+s.multiplier+'倍']);
     }
+    if (condition.specialSalary) rows.push(['特別給与（旧固定額）',yen(condition.specialSalary)]);
+    group('給与条件',rows);
 
     const allowances = (template.earnings ?? []).filter(item=>item.recurring && item.source==='manual' &&
       !['base','saturday','special','leave'].includes(item.id)).map(item=>[item.name,yen(item.amount)]);
@@ -293,9 +277,9 @@
     });
     const periodSettings = {...(period?.settings ?? template.settings ?? PayrollCore.defaults(month)),
       payDate:period?.settings?.payDate ?? PayrollCore.defaults(month).payDate};
-    const tax = period?.snapshot?.settings ?? PayrollCore.officialEISettings(
+    const tax = PayrollCore.officialEISettings(
       PayrollCore.deductionSettings12(periodSettings, profile.deductionSettings10 ?? {}),month);
-    const {statutory,other} = PayrollExtras.employeeDeductions(store,person.id,conditions[0].mode,period);
+    const {statutory,other} = PayrollExtras.employeeDeductions(store,person.id,condition.mode,period);
     const official = PayrollCore.isOfficialEI(tax.payDate ?? periodSettings.payDate);
     for (const item of [...statutory,...other]) {
       if (PayrollExtras.housingKeys.some(key=>PayrollExtras.find([item],key))) continue;
@@ -319,18 +303,6 @@
       ['扶養人数',tax.dependents+'人'],
       ['振込口座',bank]
     ]);
-    if (history.length>1) {
-      const details = document.createElement('details');
-      const title = document.createElement('summary');
-      title.textContent = '変更履歴';
-      details.append(title);
-      for (const c of [...history].sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))) {
-        const line = document.createElement('p');
-        line.textContent = conditionText(c);
-        details.append(line);
-      }
-      body.append(details);
-    }
     $('#editEmployeeReview').onclick = () => {
       review.close();
       openEditor(person);
@@ -574,7 +546,7 @@
   function updateFixedBase() {
     const period = payPeriod();
     if (!period || period.snapshot || employee().archivedAt132 || !baseInput.checkValidity()) return;
-    if (baseInput.value === '') delete period.fixedBase132;
+    if (baseInput.value === '' || Number(baseInput.value)===conditionFor(employee()).monthlyBase) delete period.fixedBase132;
     else period.fixedBase132 = PayrollCore.money(baseInput.value,'今月の基本給');
     renderPay07(true);
   }

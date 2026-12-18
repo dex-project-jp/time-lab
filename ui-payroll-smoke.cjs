@@ -97,6 +97,37 @@ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'time-lab-ui-'));
   }
   assert.equal(r.decemberInsurance,3650);assert.equal(r.frozenUnchanged,true);
   assert.match(r.unknown,/加入状況を確認/);
+  const revision=await ask(`(async()=>{
+   $('#employeeReview').close();
+   const id=employee().id, store=payStore(), key=id+':2026-12';
+   const history=store.employeeConditions[id];
+   history.push({...history[0],monthlyBase:270000,effectiveFrom:'2027-01-10'});
+   store.extraProfiles09[id].deductionSettings10.insured='yes';
+   const before=JSON.stringify(store.periods[key]);
+   const january=JSON.stringify(payPeriod());
+   render();
+   $('#employeeList132 section button').click();
+   const current=$('#employeeReviewBody').textContent;
+   $('#employeeReview').close();
+   showTimeLabPage14('payrollHistory14');
+   const open=()=>[...document.querySelectorAll('#historyRecords14 button')].find(el=>el.textContent==='再計算').click();
+   open();
+   const preview=$('#recalculateAmounts').textContent;
+   $('#cancelRecalculation').click();
+   const cancelled=JSON.stringify(store.periods[key])===before;
+   open();
+   await $('#saveRecalculation').onclick();
+   return {current,preview,cancelled,gross:store.periods[key].snapshot.gross,
+     prior:store.periods[key].revisions.map(s=>s.gross),
+     otherMonth:salaryMonth()==='2027-01' && JSON.stringify(payPeriod())===january};
+  })()`);
+  assert.match(revision.current,/270,000円/);
+  assert.doesNotMatch(revision.current,/適用開始日|変更履歴|251,256円/);
+  assert.match(revision.preview,/251,256円270,000円/);
+  assert.equal(revision.cancelled,true);
+  assert.equal(revision.gross,270000);
+  assert.deepEqual(revision.prior,[251256]);
+  assert.equal(revision.otherMonth,true);
   console.log((process.env.TIME_LAB_DOM_TEST?'Local simulated DOM':'Chrome')+': actual TIME LAB scripts, Payroll entry and Settings Review with fake January/December payroll',r.insurance,r.income,r.year);
  } finally {cleanup();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

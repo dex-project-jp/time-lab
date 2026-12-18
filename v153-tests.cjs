@@ -60,10 +60,10 @@ test('above-table formulas, exact anchors, dependent adjustments and one-yen flo
 test('employee Settings Review displays the selected current rate and the upcoming cutover separately',()=>{
  const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'employee-ui.js'),'utf8');
  const source=app.split('    const periodSettings = ')[1].split("    group('標準控除',deductions);")[0];
- const worker=new Function('PayrollCore','PayrollExtras','conditions','period','template','month','profile','deductions','yen','store','person',
+ const worker=new Function('PayrollCore','PayrollExtras','condition','period','template','month','profile','deductions','yen','store','person',
  '    const periodSettings = '+source+'return deductions;');
  const fake={deductionSettings10:{insured:'yes',eiMethod11:'custom',eiCustomRate11:1.45}};
- const review=month=>Object.fromEntries(worker(Payroll,Extras,[{mode:'fixed'}],null,{settings:Payroll.defaults('2026-12')},month,fake,[],String,{},
+ const review=month=>Object.fromEntries(worker(Payroll,Extras,{mode:'fixed'},null,{settings:Payroll.defaults('2026-12')},month,fake,[],String,{},
   {id:'fake'}));
  for(const month of ['2026-12','2027-01','2027-04']){
    const result=review(month);
