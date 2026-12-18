@@ -13,11 +13,11 @@ const fixed=(mode,month='2027-01',additional={},table=t27)=>{
  const plan=Employee.plan([],month,[condition],condition);
  return {period,result:Extras.calculate(period,Extras.defaults(period,{},'fixed',true),plan,[],table,0,true)};
 };
-test('January official cutoff overrides inherited Excel, deducts rounding-correct 0.5% before 2027 tax',()=>{
+test('January official cutoff overrides inherited Excel, uses official 0.5% and employer covers the remainder before 2027 tax',()=>{
  const {period,result:r}=fixed('fixed');
- assert.equal(r.ei.amount,1256);assert.equal(r.ei.method,'official');assert.equal(r.eiBase,salary);
- assert.equal(r.settings.eiClosingDate,'2027-01-15');assert.equal(r.taxBase,250000);assert.equal(r.tax.amount,5940);
- assert.equal(r.net,244060);assert.equal(r.ready,true);assert.equal(period.settings.eiMethod11,'custom');
+ assert.equal(r.ei.amount,1250);assert.equal(r.ei.statutoryAmount,1256);assert.equal(r.ei.employerCoveredAmount,6);assert.equal(r.ei.method,'official');assert.equal(r.eiBase,salary);
+ assert.equal(r.settings.eiClosingDate,'2027-01-15');assert.equal(r.taxBase,250006);assert.equal(r.tax.amount,5940);
+ assert.equal(r.net,244066);assert.equal(r.ready,true);assert.equal(period.settings.eiMethod11,'custom');
 });
 test('December legacy Excel amount and frozen snapshot remain unchanged',()=>{
  const {period,result:r}=fixed('fixed','2026-12',{},t26);
@@ -28,8 +28,8 @@ test('December legacy Excel amount and frozen snapshot remain unchanged',()=>{
  assert.equal(JSON.stringify(period.snapshot),saved);
 });
 test('payment date selects official mode, payroll close date selects rate; April without official rate blocks',()=>{
- assert.equal(fixed('fixed','2026-12',{payDate:'2027-01-20',taxYear:2027}).result.ei.amount,1256);
- assert.equal(fixed('fixed','2027-03',{payDate:'2027-04-20',taxYear:2027}).result.ei.amount,1256);
+ assert.equal(fixed('fixed','2026-12',{payDate:'2027-01-20',taxYear:2027}).result.ei.amount,1250);
+ assert.equal(fixed('fixed','2027-03',{payDate:'2027-04-20',taxYear:2027}).result.ei.amount,1250);
  const {result:r}=fixed('fixed','2027-04');
  assert.equal(r.ei.amount,null);assert.equal(r.tax.amount,null);assert.equal(r.net,null);assert.equal(r.ready,false);
  assert.match(r.ei.note,/料率が未登録/);
@@ -65,10 +65,30 @@ test('employee Settings Review displays the selected current rate and the upcomi
  const fake={deductionSettings10:{insured:'yes',eiMethod11:'custom',eiCustomRate11:1.45}};
  const review=month=>Object.fromEntries(worker(Payroll,Extras,[{mode:'fixed'}],null,{settings:Payroll.defaults('2026-12')},month,fake,[],String,{},
   {id:'fake'}));
- assert.equal(review('2026-12')['雇用保険'],'12月分：旧方式');
- assert.equal(review('2026-12')['雇用保険料率'],undefined);
- assert.match(review('2026-12')['2027年1月支給分〜'],/0\.5%/);
- assert.equal(review('2027-01')['雇用保険料率'],'0.5%（本人負担）');
- assert.equal(review('2027-01')['2027年1月支給分〜'],undefined);
+ for(const month of ['2026-12','2027-01','2027-04']){
+   const result=review(month);
+   assert.equal(result['雇用保険料率'],'0.5％');
+   assert.equal(result['2027年1月支給分〜'],undefined);
+   assert.doesNotMatch(JSON.stringify(result),/旧方式|1\.45%/);
+ }
  assert.equal(review('2027-04')['雇用保険料'],'公式料率の登録待ち');
+});
+test('statutory half-yen rule precedes employer coverage; exact tens and new snapshot metadata',()=>{
+ const examples=[[251900,1259,1250,9],[251901,1260,1260,0],[252000,1260,1260,0]];
+ for(const [gross,statutory,actual,covered] of examples){
+  const {period,result:r}=fixed('fixed','2027-01');
+  period.earnings[0].amount=gross;
+  const condition={mode:'fixed',effectiveFrom:'2026-11-16',monthlyBase:gross,rate:0,specialSalary:0,
+    special:{...Payroll.specialDefaults(),rate:0,enabled:false}};
+  const plan=Employee.plan([],'2027-01',[condition],condition);
+  const candidate=Extras.calculate(period,Extras.defaults(period,{},'fixed',true),plan,[],t27,0,true);
+  assert.equal(candidate.ei.statutoryAmount,statutory);
+  assert.equal(candidate.ei.amount,actual);
+  assert.equal(candidate.ei.employerCoveredAmount,covered);
+  assert.equal(candidate.taxBase,gross-actual);
+  const snapshot=Payroll.freeze(period,candidate,'2027-01-20T00:00:00Z');
+  assert.equal(snapshot.ei.employerCoveredAmount,covered);
+  assert.equal(snapshot.ei.statutoryAmount,statutory);
+  assert.equal(snapshot.deductions.find(x=>x.calc==='employment').amount,actual);
+ }
 });

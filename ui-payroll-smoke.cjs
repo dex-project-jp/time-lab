@@ -87,16 +87,16 @@ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'time-lab-ui-'));
    state.payrollV07.extraProfiles09[emp.id].deductionSettings10.insured='unknown';render();
    [...document.querySelectorAll('#employeeManager132 button')].find(x=>x.textContent==='設定確認').click();
    const unknown=$('#employeeReviewBody').textContent;
-   return {decemberInsurance:december.ei.amount,frozen,frozenUnchanged,unknown,gross:g.gross,insurance:g.ei.amount,income:g.tax.amount,year:g.tax.year,source:g.ei.source,jan,dec};
+   return {decemberInsurance:december.ei.amount,frozen,frozenUnchanged,unknown,gross:g.gross,insurance:g.ei.amount,statutory:g.ei.statutoryAmount,covered:g.ei.employerCoveredAmount,taxBase:g.taxBase,income:g.tax.amount,year:g.tax.year,source:g.ei.source,jan,dec};
   })()`);
-  assert.equal(r.gross,251256);assert.equal(r.insurance,1256);assert.equal(r.income,5940);assert.equal(r.year,2027);
-  assert.match(r.jan,/0\.5%（本人負担）/);assert.doesNotMatch(r.jan,/1\.45%/);
-  for(const old of [r.dec,r.frozen]){
-   assert.match(old,/12月分：旧方式/);assert.match(old,/2027年1月支給分〜加入者0\.5%/);
-   assert.doesNotMatch(old,/1\.45%/);
+  assert.equal(r.gross,251256);assert.equal(r.insurance,1250);assert.equal(r.statutory,1256);
+  assert.equal(r.covered,6);assert.equal(r.taxBase,250006);assert.equal(r.income,5940);assert.equal(r.year,2027);
+  for(const screen of [r.jan,r.dec,r.frozen,r.unknown]){
+   assert.match(screen,/雇用保険料率0\.5％/);
+   assert.doesNotMatch(screen,/1\.45%|旧方式|支給分〜/);
   }
   assert.equal(r.decemberInsurance,3650);assert.equal(r.frozenUnchanged,true);
-  assert.match(r.unknown,/加入状況を確認/);assert.doesNotMatch(r.unknown,/0\.5%/);
+  assert.match(r.unknown,/加入状況を確認/);
   console.log((process.env.TIME_LAB_DOM_TEST?'Local simulated DOM':'Chrome')+': actual TIME LAB scripts, Payroll entry and Settings Review with fake January/December payroll',r.insurance,r.income,r.year);
  } finally {cleanup();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
