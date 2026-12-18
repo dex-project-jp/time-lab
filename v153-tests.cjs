@@ -65,9 +65,10 @@ test('employee Settings Review displays the selected current rate and the upcomi
  const fake={deductionSettings10:{insured:'yes',eiMethod11:'custom',eiCustomRate11:1.45}};
  const review=month=>Object.fromEntries(worker(Payroll,Extras,[{mode:'fixed'}],null,{settings:Payroll.defaults('2026-12')},month,fake,[],String,{},
   {id:'fake'}));
- assert.equal(review('2026-12')['雇用保険料率'],'1.45%（Excel方式）');
- assert.match(review('2026-12')['2027年1月支払い以降'],/0\.5%/);
+ assert.equal(review('2026-12')['雇用保険'],'12月分：旧方式');
+ assert.equal(review('2026-12')['雇用保険料率'],undefined);
+ assert.match(review('2026-12')['2027年1月支給分〜'],/0\.5%/);
  assert.equal(review('2027-01')['雇用保険料率'],'0.5%（本人負担）');
- assert.equal(review('2027-01')['2027年1月支払い以降'],undefined);
+ assert.equal(review('2027-01')['2027年1月支給分〜'],undefined);
  assert.equal(review('2027-04')['雇用保険料'],'公式料率の登録待ち');
 });

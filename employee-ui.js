@@ -296,21 +296,23 @@
     const tax = period?.snapshot?.settings ?? PayrollCore.officialEISettings(
       PayrollCore.deductionSettings12(periodSettings, profile.deductionSettings10 ?? {}),month);
     const {statutory,other} = PayrollExtras.employeeDeductions(store,person.id,conditions[0].mode,period);
+    const official = PayrollCore.isOfficialEI(tax.payDate ?? periodSettings.payDate);
     for (const item of [...statutory,...other]) {
       if (PayrollExtras.housingKeys.some(key=>PayrollExtras.find([item],key))) continue;
-      const insurance = item.calc==='employment' || PayrollCore.isOfficialEI(tax.payDate) && (item.id==='ei'||item.overrideFor==='employment');
+      const insurance = item.calc==='employment' || official && (item.id==='ei'||item.overrideFor==='employment');
       const custom = tax.eiMethod11==='custom';
       const off = item.enabled===false || (insurance && !custom && tax.insured==='no');
       const pending = insurance && !custom && tax.insured!=='yes';
       deductions.push([item.name,off ? 'なし' : item.calc==='manual' && !(insurance&&tax.eiMethod11==='official') ? yen(item.amount)
         : pending ? '加入状況を確認' : insurance && tax.eiMethod11==='official' && tax.eiRate===null ? '公式料率の登録待ち' : '自動計算']);
-      if (insurance && !off && !pending) {
-        const rate = custom ? tax.eiCustomRate11 : tax.eiRate==null ? null : Number((tax.eiRate*100).toFixed(6));
-        if (Number.isFinite(rate)) deductions.push(['雇用保険料率',rate+'%'+(custom?'（Excel方式）':'（本人負担）')]);
+      if (insurance && !off && !pending && official && !custom) {
+        const rate = tax.eiRate==null ? null : Number((tax.eiRate*100).toFixed(6));
+        if (Number.isFinite(rate)) deductions.push(['雇用保険料率',rate+'%（本人負担）']);
       }
-      if (insurance && !period?.snapshot && !PayrollCore.isOfficialEI(tax.payDate)) {
-        deductions.push(['2027年1月支払い以降','Excel方式は使わず、加入者のみ公式料率（締切日が2027年3月まで：本人負担0.5%）']);
-      }
+    }
+    if (!official) {
+      deductions.push(['雇用保険',`${Number(month.slice(5,7))}月分：旧方式`]);
+      deductions.push(['2027年1月支給分〜','加入者0.5%（賃金締切日が2027年3月末まで）']);
     }
     group('標準控除',deductions);
 
