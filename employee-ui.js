@@ -305,15 +305,9 @@
       const pending = insurance && !custom && tax.insured!=='yes';
       deductions.push([item.name,off ? 'なし' : item.calc==='manual' && !(insurance&&tax.eiMethod11==='official') ? yen(item.amount)
         : pending ? '加入状況を確認' : insurance && tax.eiMethod11==='official' && tax.eiRate===null ? '公式料率の登録待ち' : '自動計算']);
-      if (insurance && !off && !pending && official && !custom) {
-        const rate = tax.eiRate==null ? null : Number((tax.eiRate*100).toFixed(6));
-        if (Number.isFinite(rate)) deductions.push(['雇用保険料率',rate+'%（本人負担）']);
-      }
     }
-    if (!official) {
-      deductions.push(['雇用保険',`${Number(month.slice(5,7))}月分：旧方式`]);
-      deductions.push(['2027年1月支給分〜','加入者0.5%（賃金締切日が2027年3月末まで）']);
-    }
+    // This is the current statutory configuration, not the selected payslip's applied rate.
+    deductions.push(['雇用保険料率','0.5％']);
     group('標準控除',deductions);
 
     let bank;

@@ -45,8 +45,11 @@ function officialEmployment(base,s) {
   if(s.insured==='no')return {amount:0,note:'雇用保険に未加入のため控除なし',method:'official'};
   if(s.insured!=='yes')return {amount:null,note:'雇用保険の加入状況を確認してください',method:'official'};
   if(s.eiRate===null||!s.eiConfirmed)return {amount:null,note:'賃金締切日に適用される年度の公式雇用保険料率が未登録です',method:'official'};
-  return {amount:Math.max(0,roundEI(base*s.eiRate,'withhold')),method:'official',source:s.eiSource,
-    note:`${s.eiYear}年度・一般の事業（酪農） / 本人負担 ${s.eiRate*100}% / 締切日 ${s.eiClosingDate}`};
+  const statutoryAmount=Math.max(0,roundEI(base*s.eiRate,'withhold'));
+  const amount=Math.floor(statutoryAmount/10)*10;
+  const employerCoveredAmount=statutoryAmount-amount;
+  return {amount,statutoryAmount,employerCoveredAmount,method:'official',source:s.eiSource,
+    note:`${s.eiYear}年度・一般の事業（酪農） / 料率 ${s.eiRate*100}% / 締切日 ${s.eiClosingDate} / 法定本人分 ${statutoryAmount}円・給与控除 ${amount}円・差額事業主負担 ${employerCoveredAmount}円`};
 }
 function employment11(gross,base,s){
   if(s.eiMethod11!=='custom') {
